@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Rep Log</title>
+<meta name="apple-mobile-web-app-title" content="Rep Log">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#eceff3;--sf:#fff;--ink:#14181d;--mute:#5d6874;--line:#d6dce3;--ac:#2f5bff;--acink:#fff;--cd:#e8741c;--in:#f3f5f8;color-scheme:light;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0d1014;--sf:#171c22;--ink:#eef1f4;--mute:#97a2ae;--line:#272f38;--ac:#5b7fff;--cd:#ff9a4d;--in:#0d1014;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0d1014;--sf:#171c22;--ink:#eef1f4;--mute:#97a2ae;--line:#272f38;--ac:#5b7fff;--cd:#ff9a4d;--in:#0d1014;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.4 Barlow,system-ui,-apple-system,"Segoe UI",sans-serif}
+#app{max-width:560px;margin:0 auto;padding:18px 16px 110px}
+h1{font:700 32px/1.05 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 4px;letter-spacing:.01em}
+h2{font:700 22px/1.1 "Barlow Condensed","Arial Narrow",sans-serif;margin:22px 0 10px}
+p{margin:8px 0}
+.mute{color:var(--mute)}
+.card{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:14px;margin:0 0 10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.row.c{justify-content:center;margin:14px 0}
+.grow{flex:1}
+.t{font:700 22px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+button{font:600 16px Barlow,system-ui,sans-serif;border:0;border-radius:12px;padding:12px 16px;background:var(--ac);color:var(--acink);cursor:pointer}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.sm{padding:6px 10px;font-size:14px}
+button.big{width:100%;padding:20px;font-size:20px;margin-top:18px}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+label{display:block;font-size:13px;color:var(--mute);margin:10px 0 0}
+input,textarea{width:100%;font:500 17px Barlow,system-ui,sans-serif;color:var(--ink);background:var(--in);border:1px solid var(--line);border-radius:10px;padding:11px;margin-top:4px}
+textarea{min-height:70px;resize:vertical;margin-top:10px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bar{display:flex;gap:10px;margin-top:16px}.bar button{flex:1}
+.center{text-align:center;margin-top:26px}
+.center .grid2{text-align:left;margin-top:18px}
+.clock{font:700 120px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums;margin:6px 0}
+.clock.over{color:var(--cd)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chips button{padding:9px 14px}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:var(--sf);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));gap:6px}
+nav button{flex:1;background:transparent;color:var(--mute)}
+nav button.on{background:var(--ac);color:var(--acink)}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:10px}
+.cal small{text-align:center;color:var(--mute);font-size:12px}
+.day{aspect-ratio:1;padding:4px 0 0;background:var(--sf);color:var(--ink);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;font-size:15px}
+.day.today{border-color:var(--ac);border-width:2px}
+.day.sel{background:var(--ac);color:var(--acink)}
+.dots{display:flex;gap:3px;height:10px}
+.dots b{width:6px;height:6px;border-radius:50%;background:var(--ac)}
+.dots b.c{background:var(--cd)}
+.day.sel .dots b{background:var(--acink)}
+.ln{font-size:14px;margin-top:6px}
+.up{font-size:14px;color:var(--mute);margin-top:22px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50;padding:20px}
+.box{background:var(--sf);border:1px solid var(--line);border-radius:14px;padding:20px;width:min(100%,360px)}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<nav>
+<button data-v="home" onclick="go('home')">Workouts</button>
+<button data-v="cal" onclick="go('cal')">Calendar</button>
+</nav>
+<script>
+const $=s=>document.querySelector(s);
+let db={workouts:[],logs:[]};
+try{const r=localStorage.getItem('replog1');if(r)db=JSON.parse(r)}catch(e){}
+const save=()=>{try{localStorage.setItem('replog1',JSON.stringify(db))}catch(e){}};
+const uid=()=>Math.random().toString(36).slice(2,9);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const fmt=s=>{s=Math.max(0,s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return h?h+':'+pad(m)+':'+pad(x):m+':'+pad(x)};
+let view='home',edit=null,play=null,calM=new Date(),sel=ymd(new Date());
+let act={type:'Run',date:ymd(new Date()),min:'',dist:'',notes:''};
+let lock=null;
+
+let dlg=null;
+function ask(msg,yes,label){dlg={msg,yes,label:label||'Delete'};showDlg()}
+function showDlg(){
+  let d=$('#dlg');
+  if(!dlg){if(d)d.remove();return}
+  if(!d){d=document.createElement('div');d.id='dlg';document.body.appendChild(d)}
+  d.className='ov';
+  d.innerHTML=`<div class="box" role="alertdialog"><p>${esc(dlg.msg)}</p><div class="bar"><button class="ghost" onclick="dlg=null;showDlg()">Cancel</button><button onclick="const f=dlg.yes;dlg=null;showDlg();f()">${esc(dlg.label)}</button></div></div>`;
+}
+function go(v){view=v;render()}
+function render(){
+  let h='';
+  if(view==='edit')h=editV();else if(view==='play')h=playV();else if(view==='cal')h=calV();else if(view==='act')h=actV();else h=homeV();
+  $('#app').innerHTML=h;
+  $('nav').style.display=(view==='edit'||view==='play')?'none':'flex';
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===view));
+  tick();
+}
+
+/* Workouts list */
+function homeV(){
+  const list=db.workouts.map(w=>`<div class="card"><div class="row"><div><div class="t">${esc(w.name)}</div><div class="mute">${w.kind==='cardio'?esc(w.act)+', timed':w.ex.length+' exercises, '+w.ex.reduce((a,e)=>a+e.sets,0)+' sets'}</div></div>
+  <div class="row"><button class="ghost sm" onclick="editW('${w.id}')">Edit</button><button onclick="startW('${w.id}')">Start</button></div></div>
+  <div class="mute" style="font-size:14px;margin-top:8px">${w.ex.map(e=>esc(e.n)).join(', ')}</div></div>`).join('');
+  return `<h1>Workouts</h1><p class="mute">Build lifting routines with rest timers, or add cardio like running and biking.</p>${list||'<div class="card mute">No workouts yet. Create your first one.</div>'}<div class="bar"><button onclick="editW(null,'strength')">New strength workout</button><button class="ghost" onclick="editW(null,'cardio')">New cardio workout</button></div>
+  <h2>Backup</h2><p class="mute">Your data lives only on this phone. Copy a backup now and then and keep it in Notes or an email to yourself.</p>
+  <div class="bar"><button class="ghost" onclick="copyBk()">Copy backup</button><button class="ghost" onclick="restoreV()">Restore</button></div><div id="bk"></div>`;
+}
+
+/* Editor */
+function editW(id,kind){
+  edit=id?JSON.parse(JSON.stringify(db.workouts.find(w=>w.id===id))):(kind==='cardio'?{id:null,kind:'cardio',act:'Run',name:'',ex:[]}:{id:null,name:'',ex:[{n:'',sets:3,reps:10,wt:0,rest:90}]});
+  view='edit';render();
+}
+function fld(l,i,k){return `<label>${l}<input type="number" inputmode="decimal" value="${edit.ex[i][k]}" oninput="edit.ex[${i}].${k}=+this.value"></label>`}
+function cardioEditV(){
+  const types=['Run','Bike','Walk','Swim','Row','Hike','Other'];
+  return `<h1>${edit.id?'Edit workout':'New cardio workout'}</h1>
+  <label>Workout name<input value="${esc(edit.name)}" placeholder="Morning run" oninput="edit.name=this.value"></label>
+  <label>Activity</label><div class="chips">${types.map(t=>`<button class="${edit.act===t?'':'ghost'}" onclick="edit.act='${t}';render()">${t}</button>`).join('')}</div>
+  <div class="bar"><button class="ghost" onclick="go('home')">Cancel</button><button onclick="saveW()">Save workout</button></div>
+  ${edit.id?`<div class="bar"><button class="ghost" onclick="delW()">Delete workout</button></div>`:''}`;
+}
+function editV(){
+  if(edit.kind==='cardio')return cardioEditV();
+  return `<h1>${edit.id?'Edit workout':'New workout'}</h1>
+  <label>Workout name<input value="${esc(edit.name)}" placeholder="Push day" oninput="edit.name=this.value"></label>
+  <h2>Exercises</h2>
+  ${edit.ex.map((e,i)=>`<div class="card"><div class="row"><input class="grow" style="margin:0" placeholder="Exercise name" value="${esc(e.n)}" oninput="edit.ex[${i}].n=this.value"><button class="ghost sm" onclick="edit.ex.splice(${i},1);render()">Remove</button></div>
+  <div class="grid4">${fld('Sets',i,'sets')}${fld('Reps',i,'reps')}${fld('Weight (lb)',i,'wt')}${fld('Rest (sec)',i,'rest')}</div></div>`).join('')}
+  <button class="ghost" onclick="edit.ex.push({n:'',sets:3,reps:10,wt:0,rest:90});render()">Add exercise</button>
+  <div class="bar"><button class="ghost" onclick="go('home')">Cancel</button><button onclick="saveW()">Save workout</button></div>
+  ${edit.id?`<div class="bar"><button class="ghost" onclick="delW()">Delete workout</button></div>`:''}`;
+}
+function saveW(){
+  if(edit.kind==='cardio'){const c={id:edit.id||uid(),kind:'cardio',act:edit.act,name:edit.name.trim()||edit.act,ex:[]};const j=db.workouts.findIndex(x=>x.id===c.id);if(j>=0)db.workouts[j]=c;else db.workouts.push(c);save();go('home');return}
+  const w={id:edit.id||uid(),name:edit.name.trim()||'Workout',ex:edit.ex.filter(e=>e.n.trim()).map(e=>({n:e.n.trim(),sets:Math.max(1,Math.round(e.sets)||1),reps:Math.max(0,e.reps)||0,wt:Math.max(0,e.wt)||0,rest:Math.max(0,Math.round(e.rest))||0}))};
+  if(!w.ex.length){ask('Add at least one exercise with a name.',()=>{},'OK');return}
+  const i=db.workouts.findIndex(x=>x.id===w.id);
+  if(i>=0)db.workouts[i]=w;else db.workouts.push(w);
+  save();go('home');
+}
+function delW(){ask('Delete this workout? Past logs stay in your calendar.',()=>{db.workouts=db.workouts.filter(w=>w.id!==edit.id);save();go('home')})}
+
+/* Play */
+function startW(id){
+  const w=db.workouts.find(x=>x.id===id);if(!w)return;
+  if(w.kind==='cardio'){play={w,cardio:true,start:Date.now(),sets:[],restEnd:0,done:false,dur:0};view='play';render();return}
+  if(!w.ex.length)return;
+  const e=w.ex[0];
+  play={w,ei:0,si:0,sets:[],start:Date.now(),restEnd:0,beeped:false,reps:e.reps,wt:e.wt,done:false,dur:0};
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>lock=l).catch(()=>{})}catch(e){}
+  view='play';render();
+}
+function playV(){
+  const p=play;
+  if(p.done)return finV();
+  if(p.cardio)return cardioV();
+  const e=p.w.ex[p.ei];
+  const head=`<div class="row"><div class="mute">${esc(p.w.name)}</div><div class="mute">Elapsed <span id="el"></span></div></div>`;
+  const end=`<div class="bar"><button class="ghost" onclick="endEarly()">End workout</button></div>`;
+  if(p.restEnd){
+    return head+`<div class="center"><div class="mute">Rest</div><div class="clock" id="clock"></div>
+    <div class="mute">Next: ${esc(e.n)}, set ${p.si+1} of ${e.sets}</div>
+    <div class="row c"><button class="ghost" onclick="adj(-15)">Minus 15 sec</button><button class="ghost" onclick="adj(15)">Plus 15 sec</button></div>
+    <button class="big" onclick="endRest()">Start next set</button></div>`+end;
+  }
+  const rest=[];
+  for(let j=p.ei;j<p.w.ex.length;j++){const x=p.w.ex[j];const left=j===p.ei?x.sets-p.si-1:x.sets;if(left>0)rest.push(esc(x.n)+(left>1?' x'+left:''))}
+  return head+`<div class="center"><h1>${esc(e.n)}</h1><div class="mute">Set ${p.si+1} of ${e.sets}</div>
+  <div class="grid2"><label>Weight (lb)<input type="number" inputmode="decimal" value="${p.wt}" oninput="play.wt=+this.value"></label>
+  <label>Reps<input type="number" inputmode="numeric" value="${p.reps}" oninput="play.reps=+this.value"></label></div>
+  <button class="big" onclick="doneSet()">Complete set</button>
+  ${rest.length?`<div class="up">Still to do: ${rest.join(', ')}</div>`:'<div class="up">This is the last set.</div>'}</div>`+end;
+}
+function cardioV(){
+  const p=play;
+  return `<div class="row"><div class="mute">${esc(p.w.name)}</div><div class="mute">${esc(p.w.act)}</div></div>
+  <div class="center"><div class="mute">Time</div><div class="clock" id="el"></div>
+  <button class="big" onclick="finish()">Finish workout</button></div>
+  <div class="bar"><button class="ghost" onclick="ask('End this workout without saving?',quit,'End workout')">Cancel</button></div>`;
+}
+function cardioFinV(){
+  const p=play;
+  return `<h1>Workout complete</h1><p class="mute">${esc(p.w.name)}, ${fmt(p.dur)}</p>
+  <div class="grid2"><label>Time (minutes)<input id="fm" type="number" inputmode="decimal" value="${Math.max(1,Math.round(p.dur/60))}"></label>
+  <label>Distance (miles)<input id="fd" type="number" inputmode="decimal" placeholder="Optional"></label></div>
+  <label>Notes<textarea id="fn" placeholder="Route, pace, how it felt"></textarea></label>
+  <div class="bar"><button class="ghost" onclick="ask('Discard this workout?',quit,'Discard')">Discard</button><button onclick="saveLog()">Save workout</button></div>`;
+}
+function doneSet(){
+  const p=play,e=p.w.ex[p.ei];
+  p.sets.push({ex:e.n,reps:p.reps,wt:p.wt});
+  const rest=e.rest;
+  p.si++;
+  let changed=false;
+  if(p.si>=e.sets){p.ei++;p.si=0;changed=true}
+  if(p.ei>=p.w.ex.length)return finish();
+  if(changed){const n=p.w.ex[p.ei];p.reps=n.reps;p.wt=n.wt}
+  if(rest>0){p.restEnd=Date.now()+rest*1000;p.beeped=false}
+  render();
+}
+function adj(s){play.restEnd+=s*1000;play.beeped=false;tick()}
+function endRest(){play.restEnd=0;render()}
+function finish(){const p=play;p.done=true;p.restEnd=0;p.dur=Math.round((Date.now()-p.start)/1000);try{if(lock)lock.release()}catch(e){}render()}
+function endEarly(){
+  if(play.sets.length){finish()}
+  else ask('End this workout without saving?',quit,'End workout')
+}
+function quit(){play=null;try{if(lock)lock.release()}catch(e){}go('home')}
+function finV(){
+  if(play.cardio)return cardioFinV();
+  const p=play;
+  return `<h1>Workout complete</h1><p class="mute">${esc(p.w.name)}, ${fmt(p.dur)}, ${p.sets.length} sets</p>
+  <label>Notes<textarea id="fn" placeholder="How did it feel? Anything to change next time?"></textarea></label>
+  <div class="bar"><button class="ghost" onclick="ask('Discard this workout?',quit,'Discard')">Discard</button><button onclick="saveLog()">Save workout</button></div>`;
+}
+function saveLog(){
+  const p=play,d=new Date();
+  db.logs.push({id:uid(),date:ymd(d),type:p.cardio?p.w.act.toLowerCase():'strength',name:p.w.name,dur:p.cardio?Math.round((+$('#fm').value||0)*60):p.dur,dist:p.cardio?(+$('#fd').value||0):0,sets:p.sets,notes:$('#fn').value});
+  save();play=null;sel=ymd(d);calM=new Date();go('cal');
+}
+function tick(){
+  if(view!=='play'||!play)return;
+  const p=play,el=$('#el');
+  if(el)el.textContent=fmt(Math.floor((Date.now()-p.start)/1000));
+  const c=$('#clock');
+  if(c&&p.restEnd){
+    const r=Math.ceil((p.restEnd-Date.now())/1000);
+    c.textContent=r>=0?fmt(r):'+'+fmt(-r);
+    c.classList.toggle('over',r<0);
+    if(r<=0&&!p.beeped){p.beeped=true;beep()}
+  }
+}
+setInterval(tick,250);
+function beep(){
+  try{navigator.vibrate&&navigator.vibrate([250,100,250])}catch(e){}
+  try{
+    const a=new (window.AudioContext||window.webkitAudioContext)();
+    [0,.25].forEach(t=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.2;o.connect(g);g.connect(a.destination);o.start(a.currentTime+t);o.stop(a.currentTime+t+.15)});
+  }catch(e){}
+}
+
+/* Calendar */
+function mv(d){calM=new Date(calM.getFullYear(),calM.getMonth()+d,1);render()}
+function calV(){
+  const y=calM.getFullYear(),m=calM.getMonth();
+  const first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),today=ymd(new Date());
+  let cells='';
+  for(let i=0;i<first;i++)cells+='<i></i>';
+  for(let d=1;d<=n;d++){
+    const k=ymd(new Date(y,m,d)),ls=db.logs.filter(l=>l.date===k);
+    cells+=`<button class="day ${k===sel?'sel':''} ${k===today?'today':''}" onclick="sel='${k}';render()">${d}<span class="dots">${ls.slice(0,3).map(l=>`<b class="${l.type==='strength'?'':'c'}"></b>`).join('')}</span></button>`;
+  }
+  const ls=db.logs.filter(l=>l.date===sel);
+  return `<div class="row"><button class="ghost" aria-label="Previous month" onclick="mv(-1)">&lsaquo;</button><h1>${calM.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</h1><button class="ghost" aria-label="Next month" onclick="mv(1)">&rsaquo;</button></div>
+  <div class="cal">${'SMTWTFS'.split('').map(c=>`<small>${c}</small>`).join('')}${cells}</div>
+  <h2>${new Date(sel+'T00:00').toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</h2>
+  ${ls.length?ls.map(logV).join(''):'<p class="mute">Nothing logged this day.</p>'}`;
+}
+function logV(l){
+  let body='';
+  if(l.type==='strength'){
+    const g={};l.sets.forEach(s=>{(g[s.ex]=g[s.ex]||[]).push(s.wt+' x '+s.reps)});
+    body=Object.keys(g).map(k=>`<div class="ln"><b>${esc(k)}</b>: ${esc(g[k].join(', '))}</div>`).join('');
+  }
+  const meta=[l.dur?fmt(l.dur):'',l.dist?l.dist+' mi':''].filter(Boolean).join(', ');
+  return `<div class="card"><div class="row"><span class="t">${esc(l.name)}</span><button class="ghost sm" onclick="delLog('${l.id}')">Delete</button></div>
+  <div class="mute">${meta}</div>${body}
+  <textarea placeholder="Add notes" oninput="note('${l.id}',this.value)">${esc(l.notes)}</textarea></div>`;
+}
+function note(id,v){const l=db.logs.find(x=>x.id===id);if(l){l.notes=v;save()}}
+function delLog(id){ask('Delete this entry?',()=>{db.logs=db.logs.filter(l=>l.id!==id);save();render()})}
+
+/* Other activities */
+function actV(){
+  const types=['Run','Bike','Walk','Swim','Row','Hike','Other'];
+  return `<h1>Log activity</h1><p class="mute">Runs, rides, and anything else outside your lifting routines.</p>
+  <label>Type</label><div class="chips">${types.map(t=>`<button class="${act.type===t?'':'ghost'}" onclick="act.type='${t}';render()">${t}</button>`).join('')}</div>
+  <label>Date<input type="date" value="${act.date}" oninput="act.date=this.value"></label>
+  <div class="grid2"><label>Time (minutes)<input type="number" inputmode="decimal" value="${act.min}" oninput="act.min=this.value"></label>
+  <label>Distance (miles)<input type="number" inputmode="decimal" value="${act.dist}" oninput="act.dist=this.value"></label></div>
+  <label>Notes<textarea oninput="act.notes=this.value" placeholder="Route, pace, how it felt">${esc(act.notes)}</textarea></label>
+  <button class="big" onclick="saveAct()">Save activity</button>`;
+}
+function saveAct(){
+  const min=+act.min||0,dist=+act.dist||0;
+  if(!min&&!dist){alert('Enter a time or a distance.');return}
+  db.logs.push({id:uid(),date:act.date||ymd(new Date()),type:act.type.toLowerCase(),name:act.type,dur:Math.round(min*60),dist:dist||0,notes:act.notes});
+  save();
+  const d=new Date((act.date||ymd(new Date()))+'T00:00');
+  sel=ymd(d);calM=new Date(d.getFullYear(),d.getMonth(),1);
+  act={type:act.type,date:ymd(new Date()),min:'',dist:'',notes:''};
+  go('cal');
+}
+function copyBk(){
+  const t=JSON.stringify(db),box=$('#bk');
+  const fallback=()=>{box.innerHTML='<p class="mute">Copy this text and keep it somewhere safe.</p><textarea id="bkt" readonly></textarea>';const x=$('#bkt');x.value=t;x.focus();x.select()};
+  try{navigator.clipboard.writeText(t).then(()=>{box.innerHTML='<p>Backup copied. Paste it into Notes or an email to yourself.</p>'},fallback)}catch(e){fallback()}
+}
+function restoreV(){
+  $('#bk').innerHTML='<label>Paste your backup<textarea id="bkt" placeholder="Paste backup text here"></textarea></label><div class="bar"><button onclick="doRestore()">Restore data</button></div>';
+}
+function doRestore(){
+  let d=null;
+  try{d=JSON.parse($('#bkt').value.trim())}catch(e){}
+  if(!d||!Array.isArray(d.workouts)||!Array.isArray(d.logs)){ask('That does not look like a Rep Log backup. Copy the whole backup text and try again.',()=>{},'OK');return}
+  ask('Replace everything on this phone with the backup?',()=>{db=d;save();render()},'Restore');
+}
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+render();
+</script>
+</body>
+</html>
